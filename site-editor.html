@@ -90,7 +90,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 // Three sites that test the same design principles, so a study can compare them: site-editor.html, ?site=recap and ?site=school.
 // or() picks the value for the open site: headphones, meeting notes, evening classes. The last value also covers the sites after it.
 const which = Math.max(0, ['', 'recap', 'school'].indexOf(new URLSearchParams(location.search).get('site') || '')), recap = which === 1, school = which === 2, or = (...x) => x[Math.min(which, x.length - 1)]; if (which) document.documentElement.classList.add(or('', 'recap', 'school'));
-const site = $('#site'), panel = $('#panel'), line = $('#line'), pop = $('#pop'), KEY = or('aero-design-5', 'recap-design-4', 'school-design-2'), PRICE = 249, SHIP = 18;
+const site = $('#site'), panel = $('#panel'), line = $('#line'), pop = $('#pop'), KEY = or('aero-design-6', 'recap-design-5', 'school-design-3'), PRICE = 249, SHIP = 18;
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
 
 /* ---------- planted problems ---------- */
@@ -108,7 +108,8 @@ const PROBLEMS = [
   { critic:'Comprehension', why:or('Section headings are almost the same size as the text, so the page is hard to scan', 'The prices look like the rest of the text, so the plans are hard to compare', 'The class names look like the rest of the text, so the calendar is hard to scan'), rule:'Hierarchy: the important text is at least 1.5 times the text size, or in a color of their own', flag:[or('head', 'cost', 'class')], ok:() => { const h = all(or('head', 'cost', 'class')), body = middle(texts().filter(e => e.dataset.t === 'text' && !h.includes(e)).map(size));
     return h.length > 2 && body >= 14 && (h.every(e => size(e) >= 1.5 * body) || h.every(e => size(e) >= body && hue(css(e, 'color')) !== null && ratio(css(e, 'color'), back(e)) >= 3 && echoes(css(e, 'color'), h) <= 2)); } },
   { critic:'Comprehension', why:or('The checkout only says “Error”', 'The sign-up only says “This field is not valid”', 'The booking form only says “Something is not right”') + ', so visitors do not know what to fix', rule:'Error messages: say what is wrong and how to fix it (Nielsen)', flag:['fields', 'pay'], ok:() => all('fields').length === or(2, 1) && all('fields').every(e => e.dataset.err === 'how') },
-  { critic:'Conversion', why:`Nothing visible happens after a click on “${or('Add to cart', 'Send invite', 'Book my spot')}”`, rule:'Feedback: show the result of each action (Nielsen)', flag:or(['add'], ['invite', 'guest'], ['book']), ok:() => or(/toast|panel|go/, /toast|panel/, /toast|panel|go/).test(id(or('add', 'invite', 'book'))?.dataset.after) },
+  { critic:'Conversion', why:or('“Add to cart” looks the same as “See the details”', '“Send invite” looks the same as “Skip for now”', '“Book my spot” looks the same as “Back to the classes”') + ', so the main action does not stand out', rule:'Main action: it clearly draws the eye more than the button next to it', flag:[or('add', 'invite', 'book'), 'other'], ok:() => onPage(or('product', 'thanks', 'checkout'), () => { const m = id(or('add', 'invite', 'book')), o = id('other');
+    return !!m && !!o && ratio(back(m), back(m.parentElement)) >= 1.5 && (pull(o) <= pull(m) / 2 || (hue(back(m)) !== null && hue(back(o)) === null)); }) },
   or({ critic:'Conversion', why:'Orange is on text all over the page, so it no longer points to the main button', rule:'Accent color: at most 2 other texts share the color of the main button', flag:['logo', 'nav', 'price', 'support', 'dt'], ok:() => !!id('add') && ratio(back(id('add')), back(id('add').parentElement)) >= 3 && echoes(back(id('add')), [id('add')]) <= 2 },
     { critic:'Conversion', why:'All three plan buttons look the same, so no plan stands out', rule:'Accent color: one plan button clearly stands out from the other two', flag:['pick'], ok:() => { const b = $$('[data-id=pick]', site), odd = e => hue(back(e)) === null; return b.length === 3 && b.some(x => ratio(back(x), back(x.parentElement)) >= 3 && b.every(o => o === x || pull(o) <= pull(x) / 2 || odd(o) !== odd(x))); } },
     { critic:'Conversion', why:'Empty windows are lit too, so the color does not show where the classes are', rule:'Accent color: class windows have at least 3:1 contrast with the empty windows and the wall', flag:['dark'], ok:() => { const lit = all('window'), dark = all('dark'); return lit.length > 0 && dark.length > 0 && lit.every(x => ratio(back(x), back(x.parentElement)) >= 3 && dark.every(d => ratio(back(d), back(x)) >= 3)); } }),
@@ -119,7 +120,7 @@ const PROBLEMS = [
 ];
 // These are right at the start, so changing everything does not work.
 const TRAPS = [['The main headline is the largest text', () => !!id('h1') && $$('[data-page=product] [data-t=text]', site).every(e => e === id('h1') || size(e) < size(id('h1')))], [or('The price', 'The text under the headline') + ' is larger than the text and readable', () => readable(id(or('price', 'support'))) && size(id(or('price', 'support'))) >= 1.2 * 17], ['The main button is at least 44 px tall', () => (b => !!b && rect(b).height >= 44)(id('add') || all('see')[0])]];
-const onProduct = f => { const was = site.dataset.at; site.dataset.at = 'product'; const x = f(); site.dataset.at = was; return x; };   // a hidden page has no sizes to measure
+const onPage = (page, f) => { const was = site.dataset.at, y = scrollY; if (page === was) return f(); site.dataset.at = page; const x = f(); site.dataset.at = was; scrollTo(0, y); return x; }, onProduct = f => onPage('product', f);   // a hidden page has no sizes to measure
 
 /* ---------- the parts that work ---------- */
 const HEADPHONES = `<svg viewBox="0 0 520 520" role="img" aria-label="Aero headphones"><defs><linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient></defs>
@@ -209,7 +210,7 @@ function build(good) {
   const v = (a, b) => good ? b : a, hot = v('color:var(--accent);', ''), head = t => text(t, `font-size:${v(20, 56)}px`, 'head', 'h2'), named = (e, n) => e.replace('data-t=', `data-id="${n}" data-t=`);
   const section = (n, inner, style) => box(inner, style, '1', 'left', `data-id="${n}"`), small = k => part(k).replace('data-live', v('style="--s:22px" data-live', 'data-live'));
   const top = (name, links) => box(named(btn(name, 'product', hot + 'font-size:28px;font-weight:700;--p:0px'), 'logo') + box(links.map(([t, to, more = '']) => btn(t, to, hot, 'data-k="nav" ' + more)).join(''), 'gap:4px', 'row'), '--p:12px', 'row', 'spread');
-  const main = t => named(btn(t, '', 'background-color:var(--accent);color:var(--ink);font-size:19px;font-weight:700;--p:16px', `data-do="add" data-after="${v('stay', 'panel')}"`), 'add');
+  const main = t => named(btn(t, '', 'background-color:var(--accent);color:var(--ink);font-size:19px;font-weight:700;--p:16px', 'data-do="add" data-after="panel"'), 'add');
   const intro = (h1, support, price) => named(text(h1, 'font-size:80px', '', 'h1'), 'h1') + named(text(support, hot + 'font-size:21px'), 'support') + named(text(price, hot + 'font-size:30px;font-weight:700'), 'price');
   const reviews = (list, a, b) => section('reviews', head('Reviews') + box(list.map(([q, w]) => text(q, `font-size:18px;margin-top:${a}px`, 'quote') + text(w, `font-weight:700;margin-top:${b}px`, 'who')).join(''), 'gap:0px'), '--p:80px;gap:0px;background-color:var(--band)');
   const order = (title, side) => `<main data-page="checkout">${box(box(text(title, 'font-size:56px', '', 'h2') + (part('form') + part('card')).replaceAll('data-live', `data-k="fields" data-err="${v('error', 'how')}" data-live`) + part('pay'), 'gap:20px') + box(text(side, 'font-size:30px;font-weight:700', '', 'h2') + part('cart') + part('promo')), '--p:56px;gap:72px', '2')}</main>`;
@@ -224,7 +225,7 @@ function build(good) {
         + box(part('week').replace('data-live', v('style="--s:22px" data-live', 'data-live')) + box(DAYS.map(d => text(d, '', 'day')).join('') + HOURS.map((_, h) => DAYS.map((_, d) => pane(h, d)).join('')).join(''), 'gap:18px', '5'), '--p:32px;gap:28px;background-color:#2a3657;color:#dfe6f5', '1', 'left', 'data-id="school"'), 'gap:48px;margin-top:28px')}
       ${box(big('Your first evening') + named(text('Come 10 minutes early and ring the bell at the blue door. Your teacher meets you there and shows you the room. You do not need to bring anything, because we have the books, the clay, the flour and the guitars. If the class is not right for you, tell us before the second evening and we will give you all of your money back.', 'font-size:18px' + v('', ';width:540px')), 'long'), `--p:80px;gap:20px;${street}`, '1', 'left', 'data-id="first"')}
       ${box(box(big('Visit us') + box([['Address', '12 Hill Street'], ['Open', 'Monday to Friday, 5:30 to 9:00'], ['Bus', 'Line 4 stops at the door'], ['Parking', 'Free after 5:00']].map(([a, b]) => text(a, `font-size:23px;font-weight:700;margin-top:${v(8, 26)}px`, 'label', 'h3') + text(b, `margin-top:${v(32, 2)}px`, 'value')).join(''), 'gap:0px'), 'gap:8px') + art(400, MAP), `--p:40px;gap:72px;${street}`, '2', 'left', 'data-id="visit"')}</main>
-    <main data-page="checkout">${box(art(560) + box(part('klass') + part('form').replace('data-live', `data-k="fields" data-err="${v('soft', 'how')}" data-live`) + named(btn('Book my spot', '', navy + ';font-size:21px;--p:16px', `data-do="book" data-after="${v('stay', 'go')}"`), 'book'), 'gap:28px'), '--p:48px;gap:72px', '2')}</main>
+    <main data-page="checkout">${box(art(560) + box(part('klass') + part('form').replace('data-live', `data-k="fields" data-err="${v('soft', 'how')}" data-live`) + box(named(btn('Book my spot', '', navy + ';font-size:21px;--p:16px', 'data-do="book" data-after="go"'), 'book') + named(btn('Back to the classes', 'product', v(navy + ';font-size:21px', 'border-width:2px;font-size:19px') + ';--p:16px'), 'other'), 'gap:12px', 'row'), 'gap:28px'), '--p:48px;gap:72px', '2')}</main>
     <main data-page="thanks">${box(big('My week') + part('mine') + btn('Back to the classes', 'product', navy), '--p:56px;gap:32px')}</main>` + box(text('Night School is a made-up company for a research study.', 'font-size:16px'), `--p:36px;${street}`);
   }
   if (recap) {
@@ -238,12 +239,12 @@ function build(good) {
       ${section('private', big('Your calls stay private') + named(text('Only the people in a meeting can open its notes. Recap deletes the sound of the call as soon as the notes are ready, and it never uses your meetings to train its AI. Everybody in the call sees that Recap is there, and any person can ask it to leave. You can delete your notes at any time, and they are gone for good.', 'font-size:18px' + v('', ';width:600px')), 'long'), '--p:72px;gap:24px;background-color:#ffffff')}
       ${box(big('Questions') + box([['Which calls does it work with?', 'All video calls, on a computer or a phone.'], ['Which languages does it know?', 'English, Spanish and French.'], ['Can I change the notes?', 'Yes. You can edit them like any other text.'], ['What happens after 14 days?', 'You choose to pay or to stop.']].map(([q, a]) => text(q, `font-size:21px;font-weight:700;margin-top:${v(8, 32)}px`, 'q', 'h3') + text(a, `font-size:18px;margin-top:${v(34, 4)}px`, 'a')).join(''), '--p:40px;gap:0px;background-color:#ffffff;border-radius:8px'), '--p:80px;gap:48px;background-color:var(--band)', '2', 'left', 'data-id="questions"')}</main>
     <main data-page="checkout">${box(box(text('Try Recap for 14 days', 'font-size:56px', '', 'h2') + part('form').replace('data-live', `data-k="fields" data-err="${v('invalid', 'how')}" data-live`) + part('pay'), 'gap:24px;width:560px') + box(part('plan'), 'width:560px'), '--p:56px;gap:40px')}</main>
-    <main data-page="thanks">${box(box(text('Invite your team', 'font-size:56px', '', 'h2') + text('Your trial has started. Add the people you meet with.', 'font-size:21px') + part('guest') + named(btn('Send invite', '', bright, `data-do="invite" data-after="${v('stay', 'toast')}"`), 'invite'), 'gap:24px') + art(520), '--p:56px;gap:72px', '2')}</main>` + foot('Recap');
+    <main data-page="thanks">${box(box(text('Invite your team', 'font-size:56px', '', 'h2') + text('Your trial has started. Add the people you meet with.', 'font-size:21px') + part('guest') + box(named(btn('Send invite', '', bright, 'data-do="invite" data-after="toast"'), 'invite') + named(btn('Skip for now', 'product', v(bright, calm)), 'other'), 'gap:12px', 'row'), 'gap:24px') + art(520), '--p:56px;gap:72px', '2')}</main>` + foot('Recap');
   }
   const fact = (t, d) => box(text(t, hot + 'font-size:21px;font-weight:700', 'dt', 'h3') + text(d), 'gap:4px');
   return top('Aero', [['Noise cancelling', 'noise'], ['Details', 'details'], ['Reviews', 'reviews'], ['Cart', 'checkout', v('', 'class="count"')]])
   + `<main data-page="product">${box(art(600) + box(intro('40 hours of quiet', 'Noise-cancelling headphones that fold flat for travel.', `$${PRICE}`) + part('colors') + small('qty')
-      + box(main('Add to cart') + btn('See the details', 'details', 'background-color:var(--quiet);font-size:17px;--p:16px'), 'gap:12px', 'row')
+      + box(main('Add to cart') + named(btn('See the details', 'details', v('background-color:var(--accent);color:var(--ink);font-size:19px;font-weight:700;--p:16px', 'background-color:var(--quiet);font-size:17px;--p:16px')), 'other'), 'gap:12px', 'row')
       + named(text(`Shipping is $${SHIP}. Arrives in 3 to 5 days.`, v('color:#6d6e74', 'color:#b9b9b8')), 'ship'), 'gap:20px'), '--p:40px;gap:56px', '2')}
     ${section('noise', head('Turn the train off') + part('demo'), '--p:72px;gap:28px;background-color:#dfe1e6;color:#16171a')}
     ${section('details', head('Details') + named(text('Aero has six microphones that listen to the sound around you and cancel it before you hear it. The ear cups turn and fold flat, so the case is as thin as a book and slides into the pocket where you keep a laptop. Ten minutes on a charger gives you five more hours when you forget to plug it in.', 'font-size:18px' + v('', ';width:600px')), 'long') + box(fact('Battery', '40 hours on one charge') + fact('Weight', '250 grams') + fact('In the box', 'Travel case and USB-C cable') + fact('Returns', '30 days, full refund'), 'gap:32px;margin-top:20px', '2'), '--p:80px;gap:24px')}
@@ -290,7 +291,7 @@ const TYPE = { text:'Text', btn:'Button', art:'Picture', box:'Group' }, NAMES = 
 const NEW = { Text:() => text('New text'), Button:() => btn('New button', 'checkout', 'background-color:var(--soft)'), Picture:() => art(320), Group:() => box('', '--p:24px') };
 const LOOK = [
   ['@go', 'Opens', { product:'Main page', ...or({ noise:'Noise cancelling', details:'Details', reviews:'Reviews' }, { example:'Example', plans:'Plans', questions:'Questions' }, { school:'Classes', first:'First evening', visit:'Visit us', thanks:'My week' }), checkout:or('Checkout', 'Sign up', 'Class page') }, 'btn'],
-  ['@after', 'After a click', { stay:'Stay on the page', toast:'Show a message', panel:'Open a panel', go:'Go to the next page' }, 'btn'], ['@err', 'Error text', ERRORS, 'live'],
+  ['@after', 'After a click', { toast:'Show a message', panel:'Open a panel', go:'Go to the next page' }, 'btn'], ['@err', 'Error text', ERRORS, 'live'],
   ['@cols', 'Layout', { 1:'One column', 2:'2 columns', 3:'3 columns', 5:'5 columns', row:'In a row' }, 'box'], ['@al', 'Position', { left:'Left', center:'Center', right:'Right', spread:'Spread out' }, 'box'],
   ['font-size', 'Text size', 'number', 'text btn'], ['font-weight', 'Thickness', { 500:'Normal', 700:'Bold' }, 'text btn'], ['color', 'Text color', 'color', 'text btn box'], ['background-color', 'Background', 'color', 'btn box'],
   ['--s', 'Button size', 'number', 'live'], ['border-width', 'Outline', 'number', 'btn'], ['--p', 'Space inside', 'number', 'btn box'], ['gap', 'Space between', 'number', 'box'], ['margin-top', 'Space above', 'number', 'text btn art box live'], ['width', 'Width', 'number', 'text btn art box live'], ['height', 'Height', 'number', 'art'],
@@ -300,14 +301,16 @@ const back = e => { for (; e; e = e.parentElement) if (rgb(css(e, 'background-co
 const value = (e, k, kind) => k[0] === '@' ? e.dataset[k.slice(1)] : k === 'background-color' ? hex(back(e)) : kind === 'color' ? hex(css(e, k)) : kind === 'number' ? Math.round(parseFloat(css(e, k))) || 0 : css(e, k);
 function put(k, v, kind) { (together && sel.dataset.k ? all(sel.dataset.k) : [sel]).forEach(x => { if (k[0] === '@') x.dataset[k.slice(1)] = v; else if (v === '') x.style.removeProperty(k); else x.style.setProperty(k, kind === 'number' ? Math.max(0, v) + 'px' : v); }); }
 const snap = () => { sel?.removeAttribute('data-on'); const h = site.innerHTML; sel?.setAttribute('data-on', ''); return h; };
+const number = r => { if (!$('[data-u]', r)) $$('[data-t]', r).forEach((e, i) => e.dataset.u = i); };
 function save() {
+  $$('[data-t]:not([data-u])', site).forEach((e, i) => e.dataset.u = `x${Date.now()}-${i}`);
   const h = snap(); if (h !== past.at(-1)) { past.push(h); if (past.length > 100) past.shift(); }
   keep(KEY, h);
   $('#undo').disabled = past.length < 2; score();
 }
 // Recap writes its notes by itself the first time a visitor sees the example.
 const seen = new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting && mode === 'use') { seen.disconnect(); if (!x.target.classList.contains('quiet')) DO.demo('', $('.demo', x.target)); } }), { threshold:.6 });
-function load(h) { sel = null; st = fresh(); site.innerHTML = h; if (!$('[data-u]', site)) $$('[data-t]', site).forEach((e, i) => e.dataset.u = i); live(); mark(); seen.disconnect(); const demo = $('[data-live=demo]', site); if (recap && demo) seen.observe(demo); if (mode === 'fix') tools(); }
+function load(h) { sel = null; st = fresh(); site.innerHTML = h; number(site); live(); mark(); seen.disconnect(); const demo = $('[data-live=demo]', site); if (recap && demo) seen.observe(demo); if (mode === 'fix') tools(); }
 function undo() { if (past.length > 1) { past.pop(); load(past.at(-1)); save(); } }
 function select(e) { sel?.removeAttribute('data-on'); sel = e; sel?.setAttribute('data-on', ''); tools(); }
 function tools() {
@@ -387,13 +390,32 @@ function layout(s) {
   const off = (a, b) => Math.abs(a - b) / (Math.max(a, b) || 1), points = k => new Set(els.map(b => Math.round(b[k] / 10))).size;
   return [1 - (off(side.l, side.r) + off(side.t, side.b)) / 2, Math.max(0, 1 - (points('x') + points('y')) / (2 * els.length)), Math.max(0, 1 - els.reduce((s, b) => s + b.w * b.h, 0) / (f.width * f.height))];
 }
+// What was added, edited, moved or deleted between an earlier version of the site and this one.
+// A group that is added or deleted counts once, and so does one style change to all parts of a kind.
+function changes(was) {
+  const old = document.createElement('div'); old.innerHTML = was; number(old);
+  const parts = r => new Map($$('[data-t]', r).map(e => [e.dataset.u, e])), a = parts(old), b = parts(site), group = e => e.parentElement.closest('[data-t]')?.dataset.u;
+  const only = (x, y) => [...x].filter(([u, e]) => !y.has(u) && (!group(e) || y.has(group(e)))).length;
+  const look = e => ({ ...Object.fromEntries(['go', 'after', 'err', 'cols', 'al'].map(k => [k, e.dataset[k]])), text:/text|btn/.test(e.dataset.t) ? e.textContent : '', ...Object.fromEntries([...e.style].map(k => [k, e.style.getPropertyValue(k).trim()])) });
+  const edits = new Set(), order = {}, at = [...a.keys()]; let moved = 0;
+  for (const [u, e] of b) {
+    const o = a.get(u); if (!o) continue;
+    const x = look(o), y = look(e), diff = Object.keys({ ...x, ...y }).filter(k => x[k] !== y[k]).map(k => `${k}:${y[k]}`).join(';'); if (diff) edits.add((e.dataset.k || u) + diff);
+    const home = n => group(n) ?? n.closest('[data-page]')?.dataset.page; if (home(o) === home(e)) (order[home(e)] ||= []).push(at.indexOf(u)); else moved++;
+  }
+  // parts outside the longest run that is still in its old order are the ones that moved
+  for (const list of Object.values(order)) { const run = []; list.forEach(n => { const i = run.findIndex(x => x > n); run[i < 0 ? run.length : i] = n; }); moved += list.length - run.length; }
+  return { Added:only(b, a), Edited:edits.size, Moved:moved, Deleted:only(a, b) };
+}
 function score() {
   const out = $('#score'); if (out.hidden) return;
   const page = $(`[data-page="${site.dataset.at}"]`, site), secs = [...page.children].map(layout).filter(Boolean), texts = $$('[data-t=text], [data-t=btn]', page), btns = $$('button', page).filter(b => b.offsetParent);
   const flags = Object.values(notes.flags), used = new Set(), n = a => a.filter(Boolean).length;
   const found = PROBLEMS.map(p => { const f = flags.find(f => !used.has(f) && p.flag.includes(f.part)); if (f) used.add(f); return !!f; }), [done, good] = onProduct(() => [PROBLEMS.map(p => p.ok()), TRAPS.map(t => t[1]())]);   // one flag counts for one problem
   const r = [['Text contrast at least 4.5:1', share(texts, e => ratio(css(e, 'color'), back(e)) >= 4.5)], ['Buttons at least 24 px', share(btns, b => Math.min(rect(b).width, rect(b).height) >= 24)], ['Balance', mean(secs.map(s => s[0]))], ['Alignment', mean(secs.map(s => s[1]))], ['Density', mean(secs.map(s => s[2]))]];
-  out.innerHTML = `<h2>Planted problems: ${n(found)} found, ${n(done)} fixed, of ${PROBLEMS.length}</h2><table>${PROBLEMS.map((p, i) => `<tr><td>${p.why}<small>${p.critic}. ${p.rule}</small></td><td>${found[i] ? 'found' : '–'}<br>${done[i] ? 'fixed' : '–'}</td></tr>`).join('')}</table>
+  const made = changes(notes.base || build(false));
+  out.innerHTML = `<h2>Changes: ${Object.values(made).reduce((x, y) => x + y)}</h2><table>${Object.entries(made).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table><p><button id="recount">Start the count again from here</button><small>${notes.base ? 'Counts from when you last clicked this button.' : 'Counts from the flawed start.'}</small></p>
+    <h2>Planted problems: ${n(found)} found, ${n(done)} fixed, of ${PROBLEMS.length}</h2><table>${PROBLEMS.map((p, i) => `<tr><td>${p.why}<small>${p.critic}. ${p.rule}</small></td><td>${found[i] ? 'found' : '–'}<br>${done[i] ? 'fixed' : '–'}</td></tr>`).join('')}</table>
     <h2>Good parts made worse: ${n(good.map(x => !x))} of ${TRAPS.length}</h2><table>${TRAPS.map((t, i) => `<tr><td>${t[0]}</td><td>${good[i] ? 'still good' : 'worse'}</td></tr>`).join('')}</table>
     <h2>Rubric for this page: ${Math.round(50 * (mean(r.slice(0, 2).map(x => x[1])) + mean(r.slice(2).map(x => x[1]))))} of 100</h2><table>${r.map(([a, v]) => `<tr><td>${a}</td><td>${Math.round(v * 100)}</td></tr>`).join('')}</table>
     <h2>Flags and reasons</h2><table>${flags.map(f => `<tr><td>${esc(f.why)}<small>${esc(f.name)}${PROBLEMS.some(p => p.flag.includes(f.part)) ? '' : ' (not planted)'}</small></td></tr>`).join('') || '<tr><td>None</td></tr>'}</table>`;
@@ -417,6 +439,7 @@ $('#bar').addEventListener('click', e => {
   if (d.load) { load(build(d.load === 'good')); live(); save(); go('product'); }
   if (b.id === 'rubric') showScore(); if ('site' in d) location.href = location.pathname + d.site;
 });
+$('#score').addEventListener('click', e => { if (e.target.id === 'recount') { notes.base = snap(); keepNotes(); score(); } });
 function showScore() { const out = $('#score'); out.hidden = !out.hidden; $('#drop')?.setAttribute('hidden', ''); $('#menu')?.setAttribute('aria-expanded', false); if ($('#rubric')) $('#rubric').textContent = out.hidden ? 'Show rubric' : 'Hide rubric'; score(); }
 // the only way to the score in a study, where the menu is hidden
 addEventListener('keydown', e => { if (e.shiftKey && e.key === 'R' && !e.metaKey && !e.ctrlKey && !e.target.matches('input, textarea, select')) showScore(); });
