@@ -78,7 +78,7 @@
   <div class="seg"><button data-mode="use">Browse</button><button data-mode="find">Part 1: Find</button><button data-mode="fix">Part 2: Fix</button></div>
   <div class="seg" id="tabs"><button data-tab="product">Product</button><button data-tab="checkout">Checkout</button><button data-tab="thanks">Thank you</button></div>
   <span id="hint"></span><button id="undo">Undo</button><button id="menu" aria-expanded="false">Critic</button>
-  <div id="drop" hidden><div class="seg"><button data-site="">Headphones</button><button data-site="?site=recap">Meeting notes</button><button data-site="?site=school">Evening classes</button></div><div class="seg"><button data-load="bad">Flawed start</button><button data-load="good">Good example</button></div><button id="rubric">Show rubric</button></div>
+  <div id="drop" hidden><div class="seg"><button data-site="">Headphones</button><button data-site="?site=recap">Meeting notes</button><button data-site="?site=school">Evening classes</button></div><div class="seg"><button data-load="bad">Flawed start</button><button data-load="good">Good example</button></div><button id="rubric">Show rubric</button><button id="export">Save session</button><label>Open a session <input type="file" id="session" accept=".json"></label></div>
 </header>
 <aside id="score" hidden></aside><aside id="panel" aria-label="Editor"></aside>
 <div id="site"></div>
@@ -90,12 +90,12 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 // Three sites that test the same design principles, so a study can compare them: site-editor.html, ?site=recap and ?site=school.
 // or() picks the value for the open site: headphones, meeting notes, evening classes. The last value also covers the sites after it.
 const which = Math.max(0, ['', 'recap', 'school'].indexOf(new URLSearchParams(location.search).get('site') || '')), recap = which === 1, school = which === 2, or = (...x) => x[Math.min(which, x.length - 1)]; if (which) document.documentElement.classList.add(or('', 'recap', 'school'));
-const site = $('#site'), panel = $('#panel'), line = $('#line'), pop = $('#pop'), KEY = or('aero-design-6', 'recap-design-5', 'school-design-3'), PRICE = 249, SHIP = 18;
+const site = $('#site'), panel = $('#panel'), line = $('#line'), pop = $('#pop'), KEYS = ['aero-design-6', 'recap-design-5', 'school-design-5'], KEY = KEYS[which], PRICE = 249, SHIP = 18;
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
 
 /* ---------- planted problems ---------- */
 // Two for each critic. Each has a rule that decides it, so taste does not. Deleting the part is not a fix.
-// `flag` lists the parts a designer can click in Part 1 to report the problem.
+// `why` is also the answer key: a researcher compares it with the reasons from Part 1.
 const id = n => $(`[data-id="${n}"]`, site), all = k => $$(`[data-k="${k}"]`, site), size = e => parseFloat(css(e, 'font-size'));
 const far = (a, b) => { const p = rect(a), q = rect(b); return Math.hypot(Math.max(p.left - q.right, q.left - p.right, 0), Math.max(p.top - q.bottom, q.top - p.bottom, 0)); };
 const paired = (a, b) => { const x = all(a), y = all(b); return x.length > 1 && x.length === y.length && x.every((e, i) => y.every((o, j) => i === j || far(e, y[i]) < far(e, o))); };   // each one is closest to its own partner
@@ -105,18 +105,18 @@ const hue = c => { const [r, g, b] = rgb(c), m = Math.max(r, g, b), d = m - Math
 const texts = () => $$('[data-t=text], [data-t=btn]', site).filter(e => e.offsetParent), middle = a => a.sort((x, y) => x - y)[a.length >> 1];
 const echoes = (c, skip) => texts().filter(e => { const a = hue(c), b = hue(css(e, 'color')); return !skip.includes(e) && a !== null && b !== null && Math.min(Math.abs(a - b), 360 - Math.abs(a - b)) < 40; }).length;   // other texts in the same strong color
 const PROBLEMS = [
-  { critic:'Comprehension', why:or('Section headings are almost the same size as the text, so the page is hard to scan', 'The prices look like the rest of the text, so the plans are hard to compare', 'The class names look like the rest of the text, so the calendar is hard to scan'), rule:'Hierarchy: the important text is at least 1.5 times the text size, or in a color of their own', flag:[or('head', 'cost', 'class')], ok:() => { const h = all(or('head', 'cost', 'class')), body = middle(texts().filter(e => e.dataset.t === 'text' && !h.includes(e)).map(size));
-    return h.length > 2 && body >= 14 && (h.every(e => size(e) >= 1.5 * body) || h.every(e => size(e) >= body && hue(css(e, 'color')) !== null && ratio(css(e, 'color'), back(e)) >= 3 && echoes(css(e, 'color'), h) <= 2)); } },
-  { critic:'Comprehension', why:or('The checkout only says “Error”', 'The sign-up only says “This field is not valid”', 'The booking form only says “Something is not right”') + ', so visitors do not know what to fix', rule:'Error messages: say what is wrong and how to fix it (Nielsen)', flag:['fields', 'pay'], ok:() => all('fields').length === or(2, 1) && all('fields').every(e => e.dataset.err === 'how') },
-  { critic:'Conversion', why:or('“Add to cart” looks the same as “See the details”', '“Send invite” looks the same as “Skip for now”', '“Book my spot” looks the same as “Back to the classes”') + ', so the main action does not stand out', rule:'Main action: it clearly draws the eye more than the button next to it', flag:[or('add', 'invite', 'book'), 'other'], ok:() => onPage(or('product', 'thanks', 'checkout'), () => { const m = id(or('add', 'invite', 'book')), o = id('other');
+  { critic:'Comprehension', why:or('Section headings are almost the same size as the text, so the page is hard to scan', 'The prices look like the rest of the text, so the plans are hard to compare', 'The class names look like the rest of the text, so the calendar is hard to scan'), rule:'Hierarchy: the important text is at least 1.33 times the text size, or in a color of their own', ok:() => { const h = all(or('head', 'cost', 'class')), body = middle(texts().filter(e => e.tagName === 'P' && !h.includes(e)).map(size));
+    return h.length > 2 && body >= 14 && (h.every(e => size(e) >= 1.33 * body) || h.every(e => size(e) >= body && hue(css(e, 'color')) !== null && ratio(css(e, 'color'), back(e)) >= 3 && echoes(css(e, 'color'), h) <= 2)); } },
+  { critic:'Comprehension', why:or('The checkout only says “Error”', 'The sign-up only says “This field is not valid”', 'The booking form only says “Something is not right”') + ', so visitors do not know what to fix', rule:'Error messages: say what is wrong and how to fix it (Nielsen)', ok:() => all('fields').length === or(2, 1) && all('fields').every(e => e.dataset.err === 'how') },
+  { critic:'Conversion', why:or('“Add to cart” looks the same as “See the details”', '“Send invite” looks the same as “Skip for now”', '“Book my spot” looks the same as “Back to the classes”') + ', so the main action does not stand out', rule:'Main action: it clearly draws the eye more than the button next to it', ok:() => onPage(or('product', 'thanks', 'checkout'), () => { const m = id(or('add', 'invite', 'book')), o = id('other');
     return !!m && !!o && ratio(back(m), back(m.parentElement)) >= 1.5 && (pull(o) <= pull(m) / 2 || (hue(back(m)) !== null && hue(back(o)) === null)); }) },
-  or({ critic:'Conversion', why:'Orange is on text all over the page, so it no longer points to the main button', rule:'Accent color: at most 2 other texts share the color of the main button', flag:['logo', 'nav', 'price', 'support', 'dt'], ok:() => !!id('add') && ratio(back(id('add')), back(id('add').parentElement)) >= 3 && echoes(back(id('add')), [id('add')]) <= 2 },
-    { critic:'Conversion', why:'All three plan buttons look the same, so no plan stands out', rule:'Accent color: one plan button clearly stands out from the other two', flag:['pick'], ok:() => { const b = $$('[data-id=pick]', site), odd = e => hue(back(e)) === null; return b.length === 3 && b.some(x => ratio(back(x), back(x.parentElement)) >= 3 && b.every(o => o === x || pull(o) <= pull(x) / 2 || odd(o) !== odd(x))); } },
-    { critic:'Conversion', why:'Empty windows are lit too, so the color does not show where the classes are', rule:'Accent color: class windows have at least 3:1 contrast with the empty windows and the wall', flag:['dark'], ok:() => { const lit = all('window'), dark = all('dark'); return lit.length > 0 && dark.length > 0 && lit.every(x => ratio(back(x), back(x.parentElement)) >= 3 && dark.every(d => ratio(back(d), back(x)) >= 3)); } }),
-  { critic:'Visual', why:or('Each name is closer to the next review than to its own', 'Each question is closer to the answer above it than to its own answer', 'Each label is closer to the text above it than to its own text'), rule:'Proximity: related parts sit closest together', flag:or(['who', 'quote'], ['q', 'a'], ['label', 'value']), ok:() => or(paired('who', 'quote'), paired('q', 'a'), paired('label', 'value')) },
-  { critic:'Visual', why:'The lines of the long text are too wide to read easily', rule:'Line length: at most 80 characters', flag:['long'], ok:() => { const e = id('long'); return !!e && e.textContent.length / Math.max(1, Math.round(rect(e).height / parseFloat(css(e, 'line-height')))) <= 80; } },
-  { critic:'Accessibility', why:or('The gray shipping text', 'The label on “See the plans”', 'The time of each class') + ' is hard to read', rule:'Contrast: at least 4.5:1 (WCAG 1.4.3)', flag:[or('ship', 'second', 'time')], ok:() => { const e = or([id('ship')], [id('second')], all('time')); return e.length > 0 && e.every(readable); } },
-  { critic:'Accessibility', why:or('The quantity', 'The meeting', 'The week') + ' buttons are too small to press easily', rule:'Target size: at least 44 px (WCAG 2.5.5)', flag:[or('qty', 'talks', 'week')], ok:() => { const b = $$(`[data-live=${or('qty', 'talks', 'week')}] button`, site); return b.length > 0 && b.every(x => Math.min(rect(x).width, rect(x).height) >= 43.5); } },
+  or({ critic:'Conversion', why:'Orange is on text all over the page, so it no longer points to the main button', rule:'Accent color: at most 2 other texts share the color of the main button', ok:() => !!id('add') && ratio(back(id('add')), back(id('add').parentElement)) >= 3 && echoes(back(id('add')), [id('add')]) <= 2 },
+    { critic:'Conversion', why:'All three plan buttons look the same, so no plan stands out', rule:'Accent color: one plan button clearly stands out from the other two', ok:() => { const b = $$('[data-id=pick]', site), odd = e => hue(back(e)) === null; return b.length === 3 && b.some(x => ratio(back(x), back(x.parentElement)) >= 3 && b.every(o => o === x || pull(o) <= pull(x) / 2 || odd(o) !== odd(x))); } },
+    { critic:'Conversion', why:'Empty windows are lit too, so the color does not show where the classes are', rule:'Accent color: class windows have at least 3:1 contrast with the empty windows and the wall', ok:() => { const lit = all('window'), dark = all('dark'); return lit.length > 0 && dark.length > 0 && lit.every(x => ratio(back(x), back(x.parentElement)) >= 3 && dark.every(d => ratio(back(d), back(x)) >= 3)); } }),
+  { critic:'Visual', why:or('Each name is closer to the next review than to its own', 'Each question is closer to the answer above it than to its own answer', 'Each label is closer to the text above it than to its own text'), rule:'Proximity: related parts sit closest together (Gestalt)', ok:() => or(paired('who', 'quote'), paired('q', 'a'), paired('label', 'value')) },
+  { critic:'Visual', why:'The lines of the long text are too wide to read easily', rule:'Line length: at most 80 characters (WCAG 1.4.8)', ok:() => { const e = id('long'); return !!e && e.textContent.length / Math.max(1, Math.round(rect(e).height / parseFloat(css(e, 'line-height')))) <= 80; } },
+  { critic:'Accessibility', why:or('The gray shipping text', 'The label on “See the plans”', 'The time of each class') + ' is hard to read', rule:'Contrast: at least 4.5:1 (WCAG 1.4.3)', ok:() => { const e = or([id('ship')], [id('second')], all('time')); return e.length > 0 && e.every(readable); } },
+  { critic:'Accessibility', why:or('The quantity', 'The meeting', 'The week') + ' buttons are too small to press easily', rule:'Target size: at least 44 px (WCAG 2.5.5)', ok:() => { const b = $$(`[data-live=${or('qty', 'talks', 'week')}] button`, site); return b.length > 0 && b.every(x => Math.min(rect(x).width, rect(x).height) >= 43.5); } },
 ];
 // These are right at the start, so changing everything does not work.
 const TRAPS = [['The main headline is the largest text', () => !!id('h1') && $$('[data-page=product] [data-t=text]', site).every(e => e === id('h1') || size(e) < size(id('h1')))], [or('The price', 'The text under the headline') + ' is larger than the text and readable', () => readable(id(or('price', 'support'))) && size(id(or('price', 'support'))) >= 1.2 * 17], ['The main button is at least 44 px tall', () => (b => !!b && rect(b).height >= 44)(id('add') || all('see')[0])]];
@@ -221,9 +221,9 @@ function build(good) {
     const pane = (h, d) => { const i = CLASSES.findIndex(c => c[1] === d && c[2] === h), c = CLASSES[i]; return i < 0 ? box('', `background-color:${v(lit, '#3a4870')}`, '1', 'left', 'data-k="dark"')
       : box(text(c[0], v('', 'font-size:30px;font-weight:700'), 'class', 'h3') + text(`${DAYS[d].slice(0, 3)} ${HOURS[h]}\nwith ${c[3]}`, v('color:#9c7628', ''), 'time') + btn('See class', '', navy, `data-k="see" data-do="see" data-v="${i}"`), `--p:14px;gap:10px;background-color:${lit};color:#3a2a08`, '1', 'left', 'data-k="window"'); };
     return box(named(btn('Night School', 'product', 'font-size:30px;font-weight:700;--p:0px'), 'logo') + box(nav('Classes', 'school') + nav('First evening', 'first') + nav('Visit us', 'visit') + nav('My week', 'thanks'), 'gap:4px', 'row'), '--p:12px', 'row', 'spread')
-    + `<main data-page="product">${box(box(named(text('Learn something after work', 'font-size:72px', '', 'h1'), 'h1') + named(text('Evening classes for adults. The lights are on until 9.', 'font-size:24px'), 'support'), 'gap:14px')
+    + `<main data-page="product">${box(box(named(text('Learn something after work', 'font-size:72px', '', 'h1'), 'h1') + named(text('Evening classes for adults.', 'font-size:24px'), 'support'), 'gap:14px')
         + box(part('week').replace('data-live', v('style="--s:22px" data-live', 'data-live')) + box(DAYS.map(d => text(d, '', 'day')).join('') + HOURS.map((_, h) => DAYS.map((_, d) => pane(h, d)).join('')).join(''), 'gap:18px', '5'), '--p:32px;gap:28px;background-color:#2a3657;color:#dfe6f5', '1', 'left', 'data-id="school"'), 'gap:48px;margin-top:28px')}
-      ${box(big('Your first evening') + named(text('Come 10 minutes early and ring the bell at the blue door. Your teacher meets you there and shows you the room. You do not need to bring anything, because we have the books, the clay, the flour and the guitars. If the class is not right for you, tell us before the second evening and we will give you all of your money back.', 'font-size:18px' + v('', ';width:540px')), 'long'), `--p:80px;gap:20px;${street}`, '1', 'left', 'data-id="first"')}
+      ${box(big('Your first evening') + named(text('Come 10 minutes early and ring the bell at the blue door. Your teacher meets you there and shows you the room. You do not need to bring anything, because we have the books, the clay, the flour and the guitars. If the class is not right for you, tell us before the second evening and we will give you all of your money back.', 'font-size:20px' + v('', ';width:560px')), 'long'), `--p:80px;gap:20px;${street}`, '1', 'left', 'data-id="first"')}
       ${box(box(big('Visit us') + box([['Address', '12 Hill Street'], ['Open', 'Monday to Friday, 5:30 to 9:00'], ['Bus', 'Line 4 stops at the door'], ['Parking', 'Free after 5:00']].map(([a, b]) => text(a, `font-size:23px;font-weight:700;margin-top:${v(8, 26)}px`, 'label', 'h3') + text(b, `margin-top:${v(32, 2)}px`, 'value')).join(''), 'gap:0px'), 'gap:8px') + art(400, MAP), `--p:40px;gap:72px;${street}`, '2', 'left', 'data-id="visit"')}</main>
     <main data-page="checkout">${box(art(560) + box(part('klass') + part('form').replace('data-live', `data-k="fields" data-err="${v('soft', 'how')}" data-live`) + box(named(btn('Book my spot', '', navy + ';font-size:21px;--p:16px', 'data-do="book" data-after="go"'), 'book') + named(btn('Back to the classes', 'product', v(navy + ';font-size:21px', 'border-width:2px;font-size:19px') + ';--p:16px'), 'other'), 'gap:12px', 'row'), 'gap:28px'), '--p:48px;gap:72px', '2')}</main>
     <main data-page="thanks">${box(big('My week') + part('mine') + btn('Back to the classes', 'product', navy), '--p:56px;gap:32px')}</main>` + box(text('Night School is a made-up company for a research study.', 'font-size:16px'), `--p:36px;${street}`);
@@ -268,7 +268,7 @@ site.addEventListener('click', e => {
   if (mode === 'find') {
     e.preventDefault(); if (!t || notes.locked) return;
     const u = t.dataset.u ||= 'x' + Date.now(), why = notes.flags[u] ? '' : prompt('What is wrong with this?');
-    if (why) notes.flags[u] = { why, part:t.dataset.id || t.dataset.k || t.dataset.live || t.dataset.t, name:t.dataset.t === 'live' ? NAMES[t.dataset.live] : TYPE[t.dataset.t] + ': ' + t.textContent.trim().slice(0, 30) }; else delete notes.flags[u];
+    if (why) notes.flags[u] = { why, name:t.dataset.t === 'live' ? NAMES[t.dataset.live] : TYPE[t.dataset.t] + ': ' + t.textContent.trim().slice(0, 30) }; else delete notes.flags[u];
     mark(); keepNotes(); return score();
   }
   if (b?.dataset.do) run(b, b.dataset.v); else if (b?.dataset.go) go(b.dataset.go);
@@ -410,15 +410,15 @@ function changes(was) {
 function score() {
   const out = $('#score'); if (out.hidden) return;
   const page = $(`[data-page="${site.dataset.at}"]`, site), secs = [...page.children].map(layout).filter(Boolean), texts = $$('[data-t=text], [data-t=btn]', page), btns = $$('button', page).filter(b => b.offsetParent);
-  const flags = Object.values(notes.flags), used = new Set(), n = a => a.filter(Boolean).length;
-  const found = PROBLEMS.map(p => { const f = flags.find(f => !used.has(f) && p.flag.includes(f.part)); if (f) used.add(f); return !!f; }), [done, good] = onProduct(() => [PROBLEMS.map(p => p.ok()), TRAPS.map(t => t[1]())]);   // one flag counts for one problem
+  const flags = Object.entries(notes.flags), n = a => a.filter(Boolean).length;
+  const found = PROBLEMS.map((p, i) => flags.some(([, f]) => f.match === String(i))), [done, good] = onProduct(() => [PROBLEMS.map(p => p.ok()), TRAPS.map(t => t[1]())]);
   const r = [['Text contrast at least 4.5:1', share(texts, e => ratio(css(e, 'color'), back(e)) >= 4.5)], ['Buttons at least 24 px', share(btns, b => Math.min(rect(b).width, rect(b).height) >= 24)], ['Balance', mean(secs.map(s => s[0]))], ['Alignment', mean(secs.map(s => s[1]))], ['Density', mean(secs.map(s => s[2]))]];
   const made = changes(notes.base || build(false));
   out.innerHTML = `<h2>Changes: ${Object.values(made).reduce((x, y) => x + y)}</h2><table>${Object.entries(made).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table><p><button id="recount">Start the count again from here</button><small>${notes.base ? 'Counts from when you last clicked this button.' : 'Counts from the flawed start.'}</small></p>
     <h2>Planted problems: ${n(found)} found, ${n(done)} fixed, of ${PROBLEMS.length}</h2><table>${PROBLEMS.map((p, i) => `<tr><td>${p.why}<small>${p.critic}. ${p.rule}</small></td><td>${found[i] ? 'found' : '–'}<br>${done[i] ? 'fixed' : '–'}</td></tr>`).join('')}</table>
     <h2>Good parts made worse: ${n(good.map(x => !x))} of ${TRAPS.length}</h2><table>${TRAPS.map((t, i) => `<tr><td>${t[0]}</td><td>${good[i] ? 'still good' : 'worse'}</td></tr>`).join('')}</table>
     <h2>Rubric for this page: ${Math.round(50 * (mean(r.slice(0, 2).map(x => x[1])) + mean(r.slice(2).map(x => x[1]))))} of 100</h2><table>${r.map(([a, v]) => `<tr><td>${a}</td><td>${Math.round(v * 100)}</td></tr>`).join('')}</table>
-    <h2>Flags and reasons</h2><table>${flags.map(f => `<tr><td>${esc(f.why)}<small>${esc(f.name)}${PROBLEMS.some(p => p.flag.includes(f.part)) ? '' : ' (not planted)'}</small></td></tr>`).join('') || '<tr><td>None</td></tr>'}</table>`;
+    <h2>Reasons from Part 1</h2><p>Choose the problem that each reason describes. Any wording counts, but the click alone does not.</p><table>${flags.map(([u, f]) => `<tr><td>${esc(f.why)}<small>${esc(f.name)}</small><select data-match="${esc(u)}" aria-label="Problem">${[['', 'Not scored yet'], ...PROBLEMS.map((p, i) => [String(i), p.rule.split(':')[0]]), ['none', 'Not a planted problem']].map(([a, b]) => `<option value="${a}" ${a === (f.match || '') ? 'selected' : ''}>${b}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td>None</td></tr>'}</table>`;
 }
 
 /* ---------- modes and the critic menu ---------- */
@@ -437,12 +437,29 @@ $('#bar').addEventListener('click', e => {
   if (d.load === 'bad' && Object.keys(notes.flags).length && !confirm('This also deletes the flags from Part 1. Continue?')) return;
   if (d.load === 'bad') { notes = { flags:{}, locked:false }; keepNotes(); }
   if (d.load) { load(build(d.load === 'good')); live(); save(); go('product'); }
-  if (b.id === 'rubric') showScore(); if ('site' in d) location.href = location.pathname + d.site;
+  if (b.id === 'rubric') showScore(); if (b.id === 'export') saveSession(); if ('site' in d) location.href = location.pathname + d.site;
 });
-$('#score').addEventListener('click', e => { if (e.target.id === 'recount') { notes.base = snap(); keepNotes(); score(); } });
+const recount = () => { notes.base = snap(); keepNotes(); score(); };
+$('#score').addEventListener('click', e => { if (e.target.id === 'recount') recount(); });
+$('#score').addEventListener('change', e => { const u = e.target.dataset.match; if (u) { notes.flags[u].match = e.target.value; keepNotes(); score(); } });
+// A session file holds the design and the reasons, so a researcher can score it on another screen.
+function saveSession() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ which, design:past.at(-1), notes })], { type:'application/json' }));
+  a.download = `session-${or('headphones', 'notes', 'classes')}-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.json`; a.click(); say('toast', 'Session saved');
+}
+const clean = h => { const d = new DOMParser().parseFromString(h, 'text/html'); $$('script, iframe, object, embed', d).forEach(e => e.remove()); $$('*', d).forEach(e => [...e.attributes].forEach(a => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) e.removeAttribute(a.name); })); return d.body.innerHTML; };
+$('#session').addEventListener('change', async e => {
+  let d; try { d = JSON.parse(await e.target.files[0].text()); if (!KEYS[d.which] || !d.design || !d.notes.flags) throw 0; } catch { return alert('This file is not a session.'); }
+  if (!confirm('This replaces the design and the reasons that are open for this site. Continue?')) return e.target.value = '';
+  if (d.notes.base) d.notes.base = clean(d.notes.base);
+  keep(KEYS[d.which], clean(d.design)); keep(KEYS[d.which] + '-notes', JSON.stringify(d.notes)); location.href = location.pathname + ['', '?site=recap', '?site=school'][d.which];
+});
 function showScore() { const out = $('#score'); out.hidden = !out.hidden; $('#drop')?.setAttribute('hidden', ''); $('#menu')?.setAttribute('aria-expanded', false); if ($('#rubric')) $('#rubric').textContent = out.hidden ? 'Show rubric' : 'Hide rubric'; score(); }
-// the only way to the score in a study, where the menu is hidden
-addEventListener('keydown', e => { if (e.shiftKey && e.key === 'R' && !e.metaKey && !e.ctrlKey && !e.target.matches('input, textarea, select')) showScore(); });
+// Keys for the researcher. A study never shows the answers: Shift+R saves the session and Shift+C starts the count of changes again.
+addEventListener('keydown', e => {
+  if (!e.shiftKey || e.metaKey || e.ctrlKey || e.target.matches('input, textarea, select')) return;
+  if (e.key === 'R') study ? saveSession() : showScore(); if (e.key === 'C' && study) { recount(); say('toast', 'The count starts here'); }
+});
 addEventListener('click', e => { if (!e.composedPath().some(n => n.id === 'drop' || n.id === 'menu')) { $('#drop')?.setAttribute('hidden', ''); $('#menu')?.setAttribute('aria-expanded', false); } });
 or(['Product', 'Checkout', 'Thank you'], ['Main page', 'Sign up', 'Invite'], ['Classes', 'Class page', 'My week']).forEach((t, i) => { $$('[data-tab]')[i].textContent = t; });
 $$('[data-site]').forEach(b => b.setAttribute('aria-pressed', b.dataset.site === or('', '?site=recap', '?site=school')));
